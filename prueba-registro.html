@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNIWARS · Prueba de registro (temporal)</title>
+<style>
+  :root{--y:#ffd60a}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b0b0e;color:#e8e8e8;font:15px/1.5 "Segoe UI",Arial,sans-serif;padding:28px 16px}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{margin:0 0 4px;font:900 34px Impact,"Arial Black",sans-serif;letter-spacing:2px;color:var(--y)}
+  .sub{color:#aaa;margin:0 0 22px}
+  .box{border:2px solid #333;background:#14141a;padding:16px 18px;margin-bottom:18px}
+  .warn{border-color:#7a6500;background:#1d1a05;color:#f1e08a}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
+  button{cursor:pointer;border:0;background:var(--y);color:#000;font:800 15px "Segoe UI",Arial,sans-serif;letter-spacing:1px;padding:14px 20px;transform:skewX(-8deg)}
+  button:disabled{opacity:.45;cursor:wait}
+  button.sec{background:#2a2a33;color:#fff}
+  .dom{font-weight:800}
+  .res{margin-top:16px;border-left:6px solid #555;padding:10px 14px;background:#101015}
+  .res.ok{border-color:#2fd16b}.res.bad{border-color:#ff4d4d}.res.mid{border-color:#ffb300}
+  .big{font:900 24px Impact,"Arial Black",sans-serif;letter-spacing:1px}
+  .ok .big{color:#2fd16b}.bad .big{color:#ff6b6b}.mid .big{color:#ffc233}
+  ul{list-style:none;margin:8px 0;padding:0}
+  li{padding:3px 0}
+  li.ok::before{content:"✔ ";color:#2fd16b}li.bad::before{content:"✘ ";color:#ff6b6b}li.info::before{content:"• ";color:#999}
+  pre{white-space:pre-wrap;word-break:break-word;background:#08080b;border:1px solid #2a2a33;padding:10px;font-size:12.5px;color:#bcd;max-height:220px;overflow:auto}
+  code{background:#08080b;padding:1px 5px}
+  small{color:#888}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>UNIWARS · PRUEBA DE REGISTRO</h1>
+  <p class="sub">Página temporal e independiente del juego. Solo comprueba qué dominio de correo interno acepta Supabase Auth.</p>
+
+  <div class="box warn">
+    <b>Antes de probar:</b> cada registro aceptado crea un usuario real de prueba (<code>probeXXXXX</code>) en tu proyecto.
+    Bórralos después en Supabase → <i>Authentication → Users</i>; su perfil se borra con ellos.
+    Esta página usa únicamente tu URL y tu clave <i>publishable</i>.
+  </div>
+
+  <div class="box">
+    <div class="btns">
+      <button id="b1" data-d="pablopqvd7-bot.github.io">PROBAR pablopqvd7-bot.github.io</button>
+      <button id="b2" data-d="players.uniwars.app">PROBAR players.uniwars.app</button>
+    </div>
+    <small>Si un dominio falla, no pasa nada: se prueba el otro. Espera unos segundos entre pruebas.</small>
+    <div id="out"></div>
+  </div>
+
+  <div class="box">
+    <div class="btns"><button class="sec" id="copy">COPIAR RESUMEN DE RESULTADOS</button></div>
+    <small>Pega ese resumen en el chat para que pueda elegir el dominio.</small>
+    <pre id="sum">(todavía no hay resultados)</pre>
+  </div>
+</div>
+
+<script>
+'use strict';
+const SB_URL = 'https://efbqogdnwvvitucfrabo.supabase.co';
+const SB_KEY = 'sb_publishable_8FDl3XiWmpgg2SUY2O3vVA_gqvYqP7E'; // clave pública (publishable). Nunca poner aquí claves secret ni service_role.
+
+const $ = id => document.getElementById(id);
+const summary = [];
+
+async function call(path, { method = 'GET', body, token, extra } = {}) {
+  const headers = { apikey: SB_KEY };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (extra) Object.assign(headers, extra);
+  let res;
+  try {
+    res = await fetch(SB_URL + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    return { status: 0, json: null, text: String(e && e.message || e), netError: true };
+  }
+  const text = await res.text();
+  let json = null; try { json = JSON.parse(text); } catch (_) {}
+  return { status: res.status, json, text };
+}
+
+const rnd = n => Array.from({ length: n }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.random() * 36 | 0]).join('');
+const pin6 = () => String(Math.random() * 1e6 | 0).padStart(6, '0');
+const code = r => (r.json && (r.json.error_code || r.json.code)) || '';
+const msg = r => (r.json && (r.json.msg || r.json.message || r.json.error_description || r.json.error)) || r.text || '';
+
+/* Traduce la respuesta del registro a un veredicto claro */
+function veredictoRegistro(r, dom) {
+  const c = code(r), m = msg(r);
+  if (r.netError) return { t: 'bad', title: 'SIN CONEXIÓN CON SUPABASE', why: 'El navegador no pudo conectar con Supabase (' + m + '). Puede ser un bloqueo del entorno desde donde abriste esta página, una extensión o tu red. Prueba abriendo esta página desde GitHub Pages o como archivo descargado.' };
+  if (r.status === 200 && r.json && r.json.access_token) return { t: 'ok', title: 'ACEPTADO', why: 'Supabase aceptó el dominio ' + dom + ', creó la cuenta y devolvió una sesión (Confirm email está desactivado, como debe ser).' };
+  if (r.status === 200 && r.json && (r.json.user || r.json.id)) return { t: 'mid', title: 'ACEPTADO, PERO SIN SESIÓN', why: 'El dominio fue aceptado, pero Supabase no devolvió sesión: probablemente "Confirm email" sigue ACTIVADO. Desactívalo en Authentication → Sign In / Providers → Email.' };
+  if (c === 'email_address_invalid' || /invalid/i.test(m) && /email/i.test(m)) return { t: 'bad', title: 'RECHAZADO: DOMINIO NO ACEPTADO', why: 'Supabase considera inválido el correo @' + dom + ' (código email_address_invalid). Su validación rechaza dominios que no tienen un servidor de correo o registros DNS válidos.' };
+  if (r.status === 500 || /Database error saving new user/i.test(m)) return { t: 'bad', title: 'RECHAZADO POR LA BASE DE DATOS', why: 'Supabase aceptó el correo, pero falló el trigger que crea el perfil (mensaje: "' + m + '"). Revisa que schema.sql se haya ejecutado completo.' };
+  if (r.status === 429 || /rate.?limit/i.test(c + m)) return { t: 'bad', title: 'LÍMITE DE INTENTOS', why: 'Supabase limitó los registros desde tu conexión (' + (c || r.status) + '). Espera unos minutos y vuelve a probar.' };
+  if (c === 'signup_disabled') return { t: 'bad', title: 'REGISTRO DESACTIVADO', why: 'En Supabase está desactivado el registro de usuarios nuevos (Authentication → Sign In / Providers).' };
+  if (c === 'user_already_exists') return { t: 'bad', title: 'USUARIO YA EXISTE', why: 'Ya hay un usuario con ese correo (raro con un nombre aleatorio). Vuelve a probar.' };
+  if (c === 'weak_password') return { t: 'bad', title: 'PIN RECHAZADO', why: 'Supabase consideró débil el PIN: ' + m };
+  if (r.status === 401 || r.status === 403) return { t: 'bad', title: 'CLAVE NO ACEPTADA', why: 'Supabase rechazó la clave (' + r.status + '). Comprueba que sea la publishable de este proyecto.' };
+  return { t: 'bad', title: 'RECHAZADO (' + r.status + ')', why: (c ? c + ': ' : '') + m };
+}
+
+function add(ul, cls, text) { const li = document.createElement('li'); li.className = cls; li.textContent = text; ul.appendChild(li); }
+
+async function probar(dom) {
+  const box = document.createElement('div'); box.className = 'res'; $('out').prepend(box);
+  const head = document.createElement('div'); head.className = 'big'; head.textContent = 'Probando @' + dom + ' …'; box.appendChild(head);
+  const why = document.createElement('div'); box.appendChild(why);
+  const ul = document.createElement('ul'); box.appendChild(ul);
+  const raw = document.createElement('pre'); box.appendChild(raw);
+
+  const user = 'probe' + rnd(5), pin = pin6(), email = user + '@' + dom;
+  add(ul, 'info', 'Usuario de prueba: ' + user + ' · correo interno: ' + email + ' · PIN: ' + pin);
+
+  /* 1. Registro */
+  const r1 = await call('/auth/v1/signup', { method: 'POST', body: { email, password: pin, data: { username: user } } });
+  const v = veredictoRegistro(r1, dom);
+  box.className = 'res ' + v.t; head.textContent = v.title + ' · @' + dom; why.textContent = v.why;
+  raw.textContent = 'Respuesta del registro (HTTP ' + r1.status + '):\n' + (r1.text || '').slice(0, 900);
+  const line = { dom, user, signup: v.title, details: [] };
+  summary.push(line);
+
+  if (!(r1.status === 200 && r1.json && (r1.json.access_token || r1.json.user))) { renderSummary(); return; }
+  add(ul, 'ok', 'Registro: HTTP ' + r1.status + ' (' + (r1.json.access_token ? 'con sesión' : 'sin sesión') + ')');
+
+  /* 2. Inicio de sesión con nombre + PIN */
+  const r2 = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password: pin } });
+  const token = r2.json && r2.json.access_token;
+  if (token) { add(ul, 'ok', 'Inicio de sesión con nombre y PIN: correcto'); line.details.push('login OK'); }
+  else { add(ul, 'bad', 'Inicio de sesión falló: HTTP ' + r2.status + ' ' + msg(r2)); line.details.push('login FALLÓ ' + r2.status); renderSummary(); return; }
+  const uid = r2.json.user && r2.json.user.id;
+
+  /* 3. El trigger creó perfil y estadísticas */
+  const r3 = await call('/rest/v1/profiles?select=id,username&id=eq.' + uid, { token });
+  if (r3.status === 200 && Array.isArray(r3.json) && r3.json.length === 1 && r3.json[0].username === user) { add(ul, 'ok', 'Perfil creado por el trigger: ' + r3.json[0].username); line.details.push('perfil OK'); }
+  else { add(ul, 'bad', 'No se encontró el perfil (HTTP ' + r3.status + '): ' + (r3.text || '').slice(0, 160)); line.details.push('perfil FALLÓ'); }
+  const r4 = await call('/rest/v1/player_stats?select=matches,wins,losses,best_combo&user_id=eq.' + uid, { token });
+  if (r4.status === 200 && Array.isArray(r4.json) && r4.json.length === 1) { add(ul, 'ok', 'Estadísticas creadas: ' + JSON.stringify(r4.json[0])); line.details.push('stats OK'); }
+  else { add(ul, 'bad', 'No se encontraron estadísticas (HTTP ' + r4.status + ')'); line.details.push('stats FALLÓ'); }
+
+  /* 4. RLS: no se puede editar directamente */
+  const r5 = await call('/rest/v1/player_stats?user_id=eq.' + uid, { method: 'PATCH', token, body: { wins: 999 }, extra: { Prefer: 'return=representation' } });
+  const bloqueado = r5.status >= 400 || (Array.isArray(r5.json) && r5.json.length === 0);
+  if (bloqueado) { add(ul, 'ok', 'RLS: la edición directa de estadísticas fue BLOQUEADA (HTTP ' + r5.status + ')'); line.details.push('RLS edición OK'); }
+  else { add(ul, 'bad', 'RLS: ¡la edición directa NO fue bloqueada! HTTP ' + r5.status); line.details.push('RLS edición FALLÓ'); }
+
+  /* 5. Nombre ya ocupado */
+  const r6 = await call('/rest/v1/rpc/username_available', { method: 'POST', body: { p_username: user.toUpperCase() } });
+  if (r6.status === 200 && r6.json === false) { add(ul, 'ok', 'Nombre único: "' + user.toUpperCase() + '" figura como ocupado (sin distinguir mayúsculas)'); line.details.push('único OK'); }
+  else { add(ul, 'bad', 'username_available devolvió HTTP ' + r6.status + ': ' + (r6.text || '').slice(0, 120)); line.details.push('único FALLÓ'); }
+
+  /* 6. Un visitante sin sesión no ve estadísticas */
+  const r7 = await call('/rest/v1/player_stats?select=*');
+  if (r7.status >= 400 || (Array.isArray(r7.json) && r7.json.length === 0)) { add(ul, 'ok', 'RLS: un visitante sin sesión NO puede leer estadísticas (HTTP ' + r7.status + ')'); line.details.push('RLS anon OK'); }
+  else { add(ul, 'bad', 'RLS: un visitante sin sesión pudo leer estadísticas'); line.details.push('RLS anon FALLÓ'); }
+
+  /* 7. Cerrar sesión */
+  const r8 = await call('/auth/v1/logout', { method: 'POST', token });
+  add(ul, r8.status < 300 ? 'ok' : 'bad', 'Cierre de sesión: HTTP ' + r8.status);
+  add(ul, 'info', 'Recuerda borrar el usuario "' + user + '" en Authentication → Users.');
+  renderSummary();
+}
+
+function renderSummary() {
+  $('sum').textContent = summary.map(s => '@' + s.dom + ' → ' + s.signup + (s.details.length ? ' | ' + s.details.join(', ') : '') + ' [' + s.user + ']').join('\n') || '(todavía no hay resultados)';
+}
+
+for (const id of ['b1', 'b2']) {
+  $(id).addEventListener('click', async e => {
+    const btns = [$('b1'), $('b2')]; btns.forEach(b => b.disabled = true);
+    try { await probar(e.currentTarget.dataset.d); } finally { btns.forEach(b => b.disabled = false); }
+  });
+}
+$('copy').addEventListener('click', async () => {
+  const t = $('sum').textContent;
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'COPIADO ✔'; }
+  catch (_) { const r = document.createRange(); r.selectNodeContents($('sum')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copy').textContent = 'SELECCIONADO: pulsa Ctrl+C'; }
+  setTimeout(() => $('copy').textContent = 'COPIAR RESUMEN DE RESULTADOS', 2500);
+});
+</script>
+</body>
+</html>
