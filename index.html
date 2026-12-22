@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>UNIWARS</title>
+<meta name="claude:search" content="UNIWARS es un videojuego de lucha vectorial en 2D para jugar con teclado. Eliges entre seis luchadores animales (lobo, tiburón, cocodrilo, panda, jaguar y tigre), un escenario animado y peleas contra una IA, o practicas golpes contra un saco de boxeo. Estética negra y amarilla, estilo juego de peleas arcade clásico, tipo Street Fighter o Mortal Kombat.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Russo+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="vp"><div id="app">
+
+  <!-- MENÚ PRINCIPAL -->
+  <section id="menu" class="screen active">
+    <canvas id="menuBg"></canvas>
+    <div class="logoWrap"><b>UNIWARS</b><i>UNIWARS</i></div>
+    <div class="tag">ARENA DE COMBATE</div>
+    <div class="menuBtns">
+      <button class="btn big" id="btnPlay"><span>JUGAR</span></button>
+      <button class="btn dark" id="btnTrain"><span>MODO ENTRENAMIENTO</span></button>
+      <button class="btn dark" id="btnCtrl"><span>CONTROLES</span></button>
+    </div>
+    <div class="foot">LOBO · TIBURÓN · COCODRILO · OSO PANDA · JAGUAR · TIGRE</div>
+  </section>
+
+  <!-- SELECCIÓN DE PERSONAJES -->
+  <section id="select" class="screen">
+    <div class="bgGrid"></div>
+    <div class="head"><h2 id="selTitle">ELIGE TU LUCHADOR</h2><p id="selSub">SELECCIONA CON EL RATÓN</p>
+      <div class="steps" id="selSteps"><span id="st1" class="on">1 · TU PERSONAJE</span><span id="st2">2 · OPONENTE</span></div></div>
+    <div id="cards"></div>
+    <div class="foot2">
+      <button class="btn dark sm" id="selBack"><span>◄ ATRÁS</span></button>
+      <div class="mid" id="selMid">
+        <span>DIFICULTAD:</span>
+        <div class="diff" id="diffBox"><button data-d="facil">FÁCIL</button><button data-d="normal" class="on">NORMAL</button><button data-d="dificil">DIFÍCIL</button></div>
+        <button class="btn dark sm" id="selRandom" style="width:200px"><span>ALEATORIO</span></button>
+      </div>
+      <button class="btn sm" id="selNext" disabled><span>CONTINUAR ►</span></button>
+    </div>
+  </section>
+
+  <!-- SELECCIÓN DE ESCENARIO -->
+  <section id="stages" class="screen">
+    <div class="bgGrid"></div>
+    <div class="head"><h2>ELIGE EL ESCENARIO</h2></div>
+    <div class="matchup" id="matchup"></div>
+    <div id="stageCards"></div>
+    <div class="foot2">
+      <button class="btn dark sm" id="stBack"><span>◄ ATRÁS</span></button>
+      <div class="mid"></div>
+      <button class="btn sm" id="stGo" disabled style="width:300px"><span id="stGoTxt">¡COMBATIR!</span></button>
+    </div>
+  </section>
+
+  <!-- JUEGO -->
+  <section id="game" class="screen">
+    <canvas id="gameCv"></canvas>
+    <div class="ov" id="pause"><div class="panel"><h3>PAUSA</h3>
+      <button class="btn" id="pResume"><span>REANUDAR</span></button>
+      <button class="btn dark" id="pRestart"><span>REINICIAR</span></button>
+      <button class="btn dark" id="pCtrl"><span>CONTROLES</span></button>
+      <button class="btn dark" id="pMenu"><span>SALIR AL MENÚ</span></button></div></div>
+    <div class="ov" id="result"><div class="panel"><div class="big" id="resBig">VICTORIA</div><div class="who" id="resWho"></div>
+      <div class="row"><button class="btn" id="rRematch"><span>REVANCHA</span></button><button class="btn dark" id="rChars"><span>CAMBIAR PERSONAJES</span></button>
+      <button class="btn dark" id="rStage"><span>CAMBIAR ESCENARIO</span></button><button class="btn dark" id="rMenu"><span>MENÚ PRINCIPAL</span></button></div></div></div>
+  </section>
+
+  <div class="ov" id="ctrlModal"><div class="panel"><h3>CONTROLES</h3>
+    <div class="ctl">
+      <b><span class="kbd">A</span><span class="kbd">D</span> / <span class="kbd">←</span><span class="kbd">→</span></b><span>Mover</span>
+      <b><span class="kbd">W</span> / <span class="kbd">↑</span> / <span class="kbd">ESPACIO</span></b><span>Saltar</span>
+      <b><span class="kbd">S</span> / <span class="kbd">↓</span></b><span>Bloquear (mantener)</span>
+      <b><span class="kbd">J</span> / <span class="kbd">Z</span></b><span>Golpe rápido</span>
+      <b><span class="kbd">K</span> / <span class="kbd">X</span></b><span>Patada</span>
+      <b><span class="kbd">L</span> / <span class="kbd">C</span></b><span>Ataque especial (con recarga)</span>
+      <b><span class="kbd">P</span> / <span class="kbd">ESC</span></b><span>Pausa</span>
+      <b><span class="kbd">R</span></b><span>Reiniciar contadores (entrenamiento)</span>
+      <b><span class="kbd">M</span></b><span>Silenciar sonido</span>
+    </div>
+    <button class="btn" id="ctrlClose"><span>CERRAR</span></button></div></div>
+
+  <button id="muteBtn">SONIDO: SÍ</button>
+  <div id="wipe"></div>
+</div></div>
+
+<script src="js/core.js"></script>
+<script src="js/chars.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
