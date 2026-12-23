@@ -145,3 +145,28 @@ button{font-family:inherit;cursor:pointer;border:0;outline:0}
 .card.locked::after{content:"ELEGIDO POR TI";position:absolute;left:0;right:0;top:206px;text-align:center;font-family:"Bungee","Impact","Arial Black",sans-serif;font-size:12px;letter-spacing:2px;color:#ffd60a;background:rgba(0,0,0,.75);padding:4px 0;filter:none}
 .card.deny{animation:deny .35s}
 @keyframes deny{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+/* ===== Cuentas: pantalla de acceso y ficha de usuario ===== */
+.logoWrap.sm{top:26px;font-size:104px}
+.logoWrap.sm b{-webkit-text-stroke:14px #000;text-shadow:8px 8px 0 #000}
+.authBox{position:absolute;left:50%;top:190px;transform:translateX(-50%);width:520px;background:linear-gradient(#1b1b22,#0e0e12);border:4px solid var(--y);box-shadow:10px 10px 0 #000;padding:22px 32px 20px;text-align:center;animation:fadeUp .35s both}
+.authBox [hidden]{display:none!important}
+.authMsg{font-size:18px;letter-spacing:4px;color:var(--y);padding:34px 0}
+.authMsg .btn{margin:18px auto 0}
+.authTabs{display:flex;gap:0;margin:0 0 16px;border:3px solid var(--y);transform:skewX(-10deg)}
+.authTabs button{flex:1;padding:11px 4px;background:var(--k2);color:var(--y);font-size:17px;letter-spacing:2px}
+.authTabs button>*{transform:skewX(10deg)}
+.authTabs button.on{background:var(--y);color:#000}
+.authBox label{display:block;text-align:left;font-size:13px;letter-spacing:3px;color:#bbb;margin:0 0 12px}
+.authBox input{display:block;width:100%;margin-top:5px;height:46px;background:#000;border:3px solid #444;color:#fff;font:700 24px "Russo One","Arial Black",sans-serif;letter-spacing:3px;padding:0 14px;outline:none}
+.authBox input#auPin,.authBox input#auPin2{letter-spacing:12px;text-align:center}
+.authBox input:focus{border-color:var(--y);box-shadow:0 0 14px rgba(255,214,10,.45)}
+.auHint{font-size:12px;letter-spacing:1px;color:#999;line-height:1.45;margin:2px 0 8px}
+.auErr{min-height:22px;font-size:14px;letter-spacing:1.5px;color:#ff6b5a;margin-bottom:8px}
+#auGo{width:100%;height:56px;font-size:24px;margin:0 0 4px}
+#userChip{position:absolute;top:10px;left:12px;z-index:30;display:flex;align-items:center;gap:12px;padding:5px 8px 5px 14px;background:rgba(0,0,0,.75);border:2px solid var(--y);transform:skewX(-10deg)}
+#userChip>*{transform:skewX(10deg)}
+#userChip .un{color:var(--y);font-size:15px;letter-spacing:2px}
+#userChip .rec{color:#ddd;font-size:12px;letter-spacing:2px}
+#btnLogout{padding:4px 10px;background:var(--y);color:#000;font-size:11px;letter-spacing:2px}
+#btnLogout:hover{background:#fff27a}

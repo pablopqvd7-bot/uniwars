@@ -12,9 +12,32 @@
 <body>
 <div id="vp"><div id="app">
 
+  <!-- ACCESO: CREAR CUENTA / INICIAR SESIÓN -->
+  <section id="auth" class="screen active">
+    <div class="bgGrid"></div>
+    <div class="logoWrap sm"><b>UNIWARS</b><i>UNIWARS</i></div>
+    <div class="authBox">
+      <div id="authLoading" class="authMsg">COMPROBANDO SESIÓN…</div>
+      <div id="authOffline" class="authMsg" hidden>
+        <div id="authOffTxt">NO SE PUDO CONECTAR CON EL SERVIDOR DE CUENTAS</div>
+        <button class="btn dark sm" id="auRetry" type="button"><span>REINTENTAR</span></button>
+      </div>
+      <form id="authForm" hidden autocomplete="on" novalidate>
+        <div class="authTabs"><button type="button" id="tabSignup" class="on">CREAR CUENTA</button><button type="button" id="tabLogin">INICIAR SESIÓN</button></div>
+        <label>NOMBRE DE USUARIO<input id="auName" maxlength="16" autocomplete="username" spellcheck="false" autocapitalize="off" autocorrect="off"></label>
+        <label>PIN DE 6 DÍGITOS<input id="auPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>
+        <label id="auPin2Row">REPITE EL PIN<input id="auPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+        <div class="auHint" id="auHint"></div>
+        <div class="auErr" id="auErr" role="alert"></div>
+        <button class="btn" id="auGo" type="submit"><span>CREAR CUENTA</span></button>
+      </form>
+    </div>
+  </section>
+
   <!-- MENÚ PRINCIPAL -->
-  <section id="menu" class="screen active">
+  <section id="menu" class="screen">
     <canvas id="menuBg"></canvas>
+    <div id="userChip"><span class="un" id="uName"></span><span class="rec" id="uRec"></span><button id="btnLogout" type="button">CERRAR SESIÓN</button></div>
     <div class="logoWrap"><b>UNIWARS</b><i>UNIWARS</i></div>
     <div class="tag">ARENA DE COMBATE</div>
     <div class="menuBtns">
@@ -86,10 +109,13 @@
   <div id="wipe"></div>
 </div></div>
 
+<script src="js/vendor/supabase.js"></script>
+<script src="js/config.js"></script>
 <script src="js/core.js"></script>
 <script src="js/chars.js"></script>
 <script src="js/stages.js"></script>
 <script src="js/game.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

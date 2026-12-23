@@ -216,10 +216,70 @@ function launch() {
     const cfg = { mode: App.mode, p1: App.p1, p2: App.p2, stage: App.stage, diff: App.diff };
     ov('pause', false); ov('result', false); ov('ctrlModal', false);
     startGame(cfg);
+    if (cfg.mode === 'training') Auth.trainingStart();
   });
 }
+/* ---------- Cuentas: estadísticas (nunca deben romper una partida) ---------- */
+function reportMatch(g) {
+  try {
+    if (!g || g.mode !== 'combat' || !Auth.user()) return;
+    const win = !g.draw && g.winner && g.winner.isP1;
+    const result = g.draw ? 'draw' : (win ? 'win' : 'loss');
+    Auth.recordMatch({ result, char: g.f1.ch.id, stage: g.stage, combo: g.f1.maxCombo || 0, ko: !!win && !g.timeout });
+  } catch (e) { /* las estadísticas nunca bloquean el juego */ }
+}
+function flushTraining() {
+  try { if (G && G.mode === 'training' && G.bag && Auth.user()) Auth.trainingEnd(G.bag.maxCombo || 0); } catch (e) { /* ignorar */ }
+}
+function updateChip() {
+  const u = Auth.user(), s = Auth.stats();
+  $('uName').textContent = u ? u.username.toUpperCase() : '';
+  $('uRec').textContent = s ? s.wins + 'V · ' + s.losses + 'D' : '';
+}
+function showAuth(mode) {
+  $('authLoading').hidden = mode !== 'loading';
+  $('authOffline').hidden = mode !== 'offline';
+  $('authForm').hidden = mode !== 'form';
+}
+function setAuthTab(signup) {
+  App.authSignup = signup;
+  $('tabSignup').classList.toggle('on', signup); $('tabLogin').classList.toggle('on', !signup);
+  $('auPin2Row').style.display = signup ? '' : 'none';
+  $('auGo').firstChild.textContent = signup ? 'CREAR CUENTA' : 'INICIAR SESIÓN';
+  $('auPin').autocomplete = signup ? 'new-password' : 'current-password';
+  $('auHint').textContent = signup
+    ? 'NOMBRE: 3 A 16 CARACTERES (LETRAS, NÚMEROS O _). SIN RECUPERACIÓN POR CORREO: SI OLVIDAS EL PIN, PERDERÁS LA CUENTA. ANÓTALO.'
+    : 'ENTRA CON TU NOMBRE DE USUARIO Y TU PIN. NO HAY RECUPERACIÓN POR CORREO.';
+  $('auErr').textContent = '';
+}
+async function bootAuth() {
+  showAuth('loading');
+  const r = await Auth.restore();
+  if (r.state === 'in') { updateChip(); go('menu'); }
+  else if (r.state === 'offline') showAuth('offline');
+  else { showAuth('form'); setAuthTab(true); }
+}
+async function submitAuth() {
+  const btn = $('auGo'), err = $('auErr'); if (btn.disabled) return;
+  btn.disabled = true; err.textContent = '';
+  const name = $('auName').value.trim(), pin = $('auPin').value;
+  const r = App.authSignup ? await Auth.signUp(name, pin, $('auPin2').value) : await Auth.signIn(name, pin);
+  btn.disabled = false;
+  if (!r.ok) { err.textContent = r.msg; SFX.play('click'); if (r.code === 'BAD_CREDENTIALS' || r.code === 'LOCKED') $('auPin').value = ''; return; }
+  $('auPin').value = ''; $('auPin2').value = '';
+  updateChip(); SFX.play('select'); go('menu');
+}
+async function doLogout() {
+  if (App.lock) return;
+  if (G) { flushTraining(); stopGame(); }
+  await Auth.signOut();
+  App.p1 = App.p2 = App.stage = null; App.step = 1; App.mode = 'combat';
+  $('auName').value = ''; $('auPin').value = ''; $('auPin2').value = '';
+  go('auth', () => { showAuth('form'); setAuthTab(false); });
+}
+
 function uiPause(on) {
-  if (!G) return; G.paused = on; ov('pause', on);
+  if (!G) return; G.paused = on; ov('pause', on); if (on) flushTraining(); else if (G.mode === 'training' && Auth.user()) Auth.trainingResume();
   $('pRestart').firstChild.textContent = G.mode === 'training' ? 'REINICIAR ENTRENAMIENTO' : 'REINICIAR COMBATE';
 }
 function uiToggleMute() { const m = SFX.toggle(); $('muteBtn').textContent = 'SONIDO: ' + (m ? 'NO' : 'SÍ'); }
@@ -232,9 +292,10 @@ function uiShowResult(g) {
     who.textContent = `${win.ch.name} (${win.ch.animal}) GANA ${g.timeout ? 'POR TIEMPO' : 'POR K.O.'}`;
   }
   ov('result', true);
+  reportMatch(g);
 }
-function restartGame() { const cfg = G.cfg; ov('pause', false); ov('result', false); startGame(cfg); }
-function toMenu() { if (G) stopGame(); ov('pause', false); ov('result', false); go('menu'); }
+function restartGame() { const cfg = G.cfg; flushTraining(); ov('pause', false); ov('result', false); startGame(cfg); if (cfg.mode === 'training') Auth.trainingStart(); }
+function toMenu() { flushTraining(); if (G) stopGame(); ov('pause', false); ov('result', false); go('menu'); }
 
 /* ---------- Eventos ---------- */
 function bind() {
@@ -260,12 +321,22 @@ function bind() {
   click('pRestart', restartGame);
   click('pMenu', toMenu);
   click('rRematch', restartGame);
-  click('rChars', () => { stopGame(); ov('result', false); ov('pause', false); go('select', () => { App.step = 1; App.p1 = null; App.p2 = null; buildCards(); renderSelect(); }); });
-  click('rStage', () => { stopGame(); ov('result', false); ov('pause', false); go('stages', () => { App.stage = null; buildStages(); }); });
+  click('rChars', () => { flushTraining(); stopGame(); ov('result', false); ov('pause', false); go('select', () => { App.step = 1; App.p1 = null; App.p2 = null; buildCards(); renderSelect(); }); });
+  click('rStage', () => { flushTraining(); stopGame(); ov('result', false); ov('pause', false); go('stages', () => { App.stage = null; buildStages(); }); });
   click('rMenu', toMenu);
   $('muteBtn').addEventListener('click', () => { SFX.init(); uiToggleMute(); });
+  /* cuentas */
+  $('tabSignup').addEventListener('click', () => { SFX.init(); SFX.play('click'); setAuthTab(true); });
+  $('tabLogin').addEventListener('click', () => { SFX.init(); SFX.play('click'); setAuthTab(false); });
+  $('authForm').addEventListener('submit', e => { e.preventDefault(); SFX.init(); submitAuth(); });
+  $('auName').addEventListener('input', e => { e.target.value = e.target.value.replace(/[^A-Za-z0-9_]/g, '').slice(0, 16); });
+  for (const id of ['auPin', 'auPin2']) $(id).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+  $('auRetry').addEventListener('click', () => { SFX.init(); bootAuth(); });
+  $('btnLogout').addEventListener('click', () => { SFX.init(); SFX.play('click'); doLogout(); });
+  Auth.onStats(updateChip);
   addEventListener('keydown', e => {
     if (e.code === 'Escape' && !$('ctrlModal').classList.contains('on') === false) { ov('ctrlModal', false); }
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // al escribir no se activan atajos
     if (App.screen !== 'game' && e.code === 'KeyM') uiToggleMute();
   });
   addEventListener('resize', fit);
@@ -289,6 +360,7 @@ function init() {
   menuFighters = CHAR_ORDER.map((id, i) => makeDisplay(id, i * .25));
   fit(); bind();
   requestAnimationFrame(loop);
+  bootAuth();
 }
 init();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { /* tipografías listas */ });

@@ -151,6 +151,7 @@ function resolveHits(att, def) {
   const blocked = def.state === 'block' && def.y >= 0 && facing;
   if (def.stun > 0) att.combo++; else att.combo = 1;
   att.comboT = 1.2;
+  att.maxCombo = Math.max(att.maxCombo || 0, att.combo);
   const scale = Math.max(.5, 1 - .1 * (att.combo - 1));
   let dmg = d.dmg * att.atkMult * def.defMult * scale * (att.isP1 ? 1 : G.dif.dmg);
   const px = def.x - att.dir * 12, py = clamp(hb.y + hb.h / 2, GROUND + def.y - 150, GROUND + def.y - 30);
