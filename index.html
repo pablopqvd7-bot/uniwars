@@ -43,9 +43,50 @@
     <div class="menuBtns">
       <button class="btn big" id="btnPlay"><span>JUGAR</span></button>
       <button class="btn dark" id="btnTrain"><span>MODO ENTRENAMIENTO</span></button>
+      <button class="btn dark" id="btnProfile"><span>MI PERFIL</span></button>
       <button class="btn dark" id="btnCtrl"><span>CONTROLES</span></button>
     </div>
     <div class="foot">LOBO · TIBURÓN · COCODRILO · OSO PANDA · JAGUAR · TIGRE</div>
+  </section>
+
+  <!-- PERFIL DE JUGADOR -->
+  <section id="profile" class="screen">
+    <div class="bgGrid"></div>
+    <div class="head"><h2 id="prTitle">MI PERFIL</h2></div>
+    <div id="prSearchBox">
+      <input id="prSearch" type="text" maxlength="16" placeholder="BUSCAR JUGADOR" autocomplete="off" spellcheck="false" aria-label="Buscar jugador por nombre">
+      <button id="prSearchGo" type="button">BUSCAR</button>
+      <div id="prResults" hidden></div>
+    </div>
+    <div id="prBody">
+      <div class="prCard">
+        <div class="prAvatar"><span id="prInit"></span><img id="prImg" alt="Foto de perfil" hidden></div>
+        <div class="prName" id="prName"></div>
+        <div class="prSince" id="prSince"></div>
+        <p class="prBio" id="prBio"></p>
+        <button class="btn sm" id="prEdit" type="button"><span>EDITAR PERFIL</span></button>
+        <button class="btn dark sm" id="prMine" type="button" hidden><span>◄ MI PERFIL</span></button>
+      </div>
+      <div class="prMid">
+        <div class="prTiles">
+          <div class="tile w"><b id="prWins">0</b><span>VICTORIAS</span></div>
+          <div class="tile l"><b id="prLoss">0</b><span>DERROTAS</span></div>
+          <div class="tile"><b id="prMatches">0</b><span>COMBATES</span></div>
+          <div class="tile"><b id="prRate">—</b><span>% VICTORIAS</span></div>
+        </div>
+        <div class="prBar"><i id="prRateBar"></i></div>
+        <div class="prMini"><div><b id="prKo">0</b><span>KO</span></div><div><b id="prDraws">0</b><span>EMPATES</span></div><div><b id="prCombo">0</b><span>MEJOR COMBO</span></div></div>
+      </div>
+      <div class="prFavBox">
+        <div class="prFavLbl">PERSONAJE MÁS USADO</div>
+        <canvas id="prFav"></canvas>
+        <div class="prFavName" id="prFavName"></div>
+        <div class="prFavSub" id="prFavSub"></div>
+      </div>
+    </div>
+    <div id="prStatus"></div>
+    <button id="prRetry" class="btn dark sm" type="button" hidden><span>REINTENTAR</span></button>
+    <div class="foot2"><button class="btn dark sm" id="prBack" type="button"><span>◄ MENÚ</span></button></div>
   </section>
 
   <!-- SELECCIÓN DE PERSONAJES -->
@@ -91,6 +132,19 @@
       <button class="btn dark" id="rStage"><span>CAMBIAR ESCENARIO</span></button><button class="btn dark" id="rMenu"><span>MENÚ PRINCIPAL</span></button></div></div></div>
   </section>
 
+  <div class="ov" id="editModal"><div class="panel" id="edPanel"><h3>EDITAR PERFIL</h3>
+    <div class="edRow">
+      <div class="prAvatar sm"><span id="edInit"></span><img id="edImg" alt="Vista previa" hidden></div>
+      <div class="edPick"><button class="btn dark" id="edPick" type="button"><span>CAMBIAR FOTO</span></button>
+        <small>JPG, PNG O WEBP · SE AJUSTA A 256 × 256 · MÁX. 512 KB</small>
+        <input id="edFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
+    </div>
+    <label>NOMBRE DE USUARIO <em>(NO SE PUEDE CAMBIAR)</em><input id="edName" type="text" disabled></label>
+    <label>DESCRIPCIÓN <span id="edCount">0 / 160</span><textarea id="edBio" maxlength="160" rows="3" placeholder="ESCRIBE ALGO SOBRE TI…"></textarea></label>
+    <div class="auErr" id="edErr"></div>
+    <div class="edBtns"><button class="btn" id="edSave" type="button"><span>GUARDAR</span></button><button class="btn dark" id="edCancel" type="button"><span>CANCELAR</span></button></div>
+  </div></div>
+
   <div class="ov" id="ctrlModal"><div class="panel"><h3>CONTROLES</h3>
     <div class="ctl">
       <b><span class="kbd">A</span><span class="kbd">D</span> / <span class="kbd">←</span><span class="kbd">→</span></b><span>Mover</span>
@@ -116,6 +170,7 @@
 <script src="js/stages.js"></script>
 <script src="js/game.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/profile.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
