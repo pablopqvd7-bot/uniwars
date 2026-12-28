@@ -20,11 +20,22 @@ const Auth = (() => {
     NETWORK: 'SIN CONEXIÓN CON EL SERVIDOR. REVISA TU INTERNET E INTÉNTALO DE NUEVO',
     DOMAIN: 'EL SERVIDOR RECHAZÓ LA CUENTA (CONFIGURACIÓN). AVISA AL ADMINISTRADOR',
     NO_PROFILE: 'LA CUENTA NO TIENE PERFIL. INTÉNTALO DE NUEVO',
-    UNKNOWN: 'NO SE PUDO COMPLETAR. INTÉNTALO DE NUEVO'
+    UNKNOWN: 'NO SE PUDO COMPLETAR. INTÉNTALO DE NUEVO',
+    NOT_FOUND: 'NO EXISTE ESE JUGADOR',
+    NOT_AUTHENTICATED: 'INICIA SESIÓN PARA VER PERFILES',
+    BAD_USERNAME: 'ESCRIBE UN NOMBRE VÁLIDO (3 A 16 CARACTERES: LETRAS, NÚMEROS O _)',
+    BAD_QUERY: 'ESCRIBE DE 1 A 16 LETRAS, NÚMEROS O _',
+    BAD_BIO: 'LA DESCRIPCIÓN PUEDE TENER COMO MÁXIMO 160 CARACTERES',
+    TOO_FAST: 'DEMASIADO RÁPIDO. ESPERA UNOS SEGUNDOS E INTÉNTALO DE NUEVO',
+    BAD_AVATAR: 'LA FOTO NO ES VÁLIDA. ELIGE OTRA',
+    AVATAR_NOT_FOUND: 'LA FOTO NO SE SUBIÓ BIEN. INTÉNTALO DE NUEVO',
+    UPLOAD_FAILED: 'NO SE PUDO SUBIR LA FOTO. INTÉNTALO DE NUEVO',
+    IMG_TOO_BIG: 'LA FOTO ES DEMASIADO GRANDE (MÁXIMO 512 KB)'
   };
   const fail = (code, extra) => Object.assign({ ok: false, code, msg: (MSG[code] || MSG.UNKNOWN).replace('{s}', extra && extra.wait ? Math.ceil(extra.wait / 1000) : '') }, extra || {});
 
-  let sb = null, me = null, stats = null, onStats = null;
+  let sb = null, me = null, stats = null, onStats = null, mine = null;
+  const urlCache = new Map();
 
   /* ---------- almacenamiento seguro (puede no existir) ---------- */
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -154,7 +165,7 @@ const Auth = (() => {
 
   async function signOut() {
     try { await client().auth.signOut({ scope: 'local' }); } catch (e) { /* aun así se limpia lo local */ }
-    me = null; stats = null; trainingReady = false;
+    me = null; stats = null; mine = null; urlCache.clear(); trainingReady = false;
   }
 
   /* ---------- estadísticas: llamadas en segundo plano, nunca bloquean el juego ---------- */
@@ -201,9 +212,85 @@ const Auth = (() => {
     return queue;
   }
 
+  /* ---------- perfiles de jugador ----------
+     Todo pasa por funciones del servidor (get_profile, search_profiles, update_profile) que exigen sesión.
+     Las fotos viven en un bucket PRIVADO: se muestran con URLs firmadas que caducan. */
+  const BUCKET = 'avatars';
+  const profErr = e => {
+    const m = String((e && e.message) || e || '');
+    if (isNet(e) || /failed to fetch|network|load failed/i.test(m)) return fail('NETWORK');
+    for (const k of ['TOO_FAST', 'BAD_BIO', 'BAD_AVATAR', 'AVATAR_NOT_FOUND', 'NOT_AUTHENTICATED', 'BAD_USERNAME', 'BAD_QUERY']) if (m.includes(k)) return fail(k);
+    return fail('UNKNOWN');
+  };
+  async function avatarUrl(path) {
+    if (!me || !path) return null;
+    const c = urlCache.get(path);
+    if (c && c.exp > Date.now()) return c.url;
+    try {
+      const { data, error } = await client().storage.from(BUCKET).createSignedUrl(path, 3600);
+      if (error || !data || !data.signedUrl) return null;
+      urlCache.set(path, { url: data.signedUrl, exp: Date.now() + 50 * 60e3 });
+      return data.signedUrl;
+    } catch (e) { return null; }
+  }
+  async function getProfile(name) {
+    if (!me) return fail('NOT_AUTHENTICATED');
+    if (!validName(name)) return fail('BAD_USERNAME');
+    try {
+      const { data, error } = await client().rpc('get_profile', { p_username: name });
+      if (error) return profErr(error);
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) return fail('NOT_FOUND');
+      const profile = Object.assign({}, row, { isMe: row.username.toLowerCase() === me.username.toLowerCase() });
+      if (profile.isMe) mine = profile;
+      return { ok: true, profile };
+    } catch (e) { return profErr(e); }
+  }
+  const loadMine = () => me ? getProfile(me.username) : Promise.resolve(fail('NOT_AUTHENTICATED'));
+  async function searchProfiles(q) {
+    q = (q || '').trim();
+    if (!me) return fail('NOT_AUTHENTICATED');
+    if (!/^[A-Za-z0-9_]{1,16}$/.test(q)) return fail('BAD_QUERY');
+    try {
+      const { data, error } = await client().rpc('search_profiles', { p_query: q });
+      if (error) return profErr(error);
+      return { ok: true, list: Array.isArray(data) ? data : [] };
+    } catch (e) { return profErr(e); }
+  }
+  /* Guarda descripción y (opcional) foto nueva ya procesada: img = { blob, mime, ext }. */
+  async function saveProfile(bio, img) {
+    if (!me) return fail('NOT_AUTHENTICATED');
+    bio = String(bio == null ? '' : bio).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+    if (bio.length > 160) return fail('BAD_BIO');
+    let path = null;
+    try {
+      const st = client().storage.from(BUCKET);
+      if (img) {
+        if (!img.blob || img.blob.size > 512 * 1024 || !/^(webp|jpg)$/.test(img.ext)) return fail('IMG_TOO_BIG');
+        path = me.id + '/avatar-' + Date.now() + '.' + img.ext;
+        const up = await st.upload(path, img.blob, { contentType: img.mime, upsert: false, cacheControl: '3600' });
+        if (up.error) { path = null; return /exceed|too large|size|payload/i.test(up.error.message || '') ? fail('IMG_TOO_BIG') : (isNet(up.error) || /fetch|network/i.test(up.error.message || '') ? fail('NETWORK') : fail('UPLOAD_FAILED')); }
+      }
+      const { error } = await client().rpc('update_profile', { p_bio: bio, p_avatar_path: path });
+      if (error) { if (path) { try { await st.remove([path]); } catch (e) { /* se limpiará después */ } } return profErr(error); }
+      if (path) cleanupAvatars(path);
+      return { ok: true };
+    } catch (e) { return profErr(e); }
+  }
+  /* Borra las fotos anteriores del jugador (mantiene solo la actual). Si falla, no pasa nada. */
+  async function cleanupAvatars(keep) {
+    try {
+      const st = client().storage.from(BUCKET);
+      const { data } = await st.list(me.id, { limit: 20 });
+      const old = (data || []).map(o => me.id + '/' + o.name).filter(x => x !== keep);
+      if (old.length) await st.remove(old);
+    } catch (e) { /* ignorar */ }
+  }
+
   return {
     CFG, MSG, validName, validPin, emailFor, lockLeft,
     restore, signUp, signIn, signOut, refreshStats, recordMatch, trainingStart, trainingResume, trainingEnd,
+    getProfile, loadMine, searchProfiles, saveProfile, avatarUrl, mine: () => mine,
     user: () => me, stats: () => stats, onStats: fn => { onStats = fn; }
   };
 })();

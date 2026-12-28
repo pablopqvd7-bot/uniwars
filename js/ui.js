@@ -255,7 +255,7 @@ function setAuthTab(signup) {
 async function bootAuth() {
   showAuth('loading');
   const r = await Auth.restore();
-  if (r.state === 'in') { updateChip(); go('menu'); }
+  if (r.state === 'in') { updateChip(); go('menu'); Profile.preload(); }
   else if (r.state === 'offline') showAuth('offline');
   else { showAuth('form'); setAuthTab(true); }
 }
@@ -267,7 +267,7 @@ async function submitAuth() {
   btn.disabled = false;
   if (!r.ok) { err.textContent = r.msg; SFX.play('click'); if (r.code === 'BAD_CREDENTIALS' || r.code === 'LOCKED') $('auPin').value = ''; return; }
   $('auPin').value = ''; $('auPin2').value = '';
-  updateChip(); SFX.play('select'); go('menu');
+  updateChip(); SFX.play('select'); go('menu'); Profile.preload();
 }
 async function doLogout() {
   if (App.lock) return;
@@ -334,6 +334,7 @@ function bind() {
   $('auRetry').addEventListener('click', () => { SFX.init(); bootAuth(); });
   $('btnLogout').addEventListener('click', () => { SFX.init(); SFX.play('click'); doLogout(); });
   Auth.onStats(updateChip);
+  Profile.bind();
   addEventListener('keydown', e => {
     if (e.code === 'Escape' && !$('ctrlModal').classList.contains('on') === false) { ov('ctrlModal', false); }
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // al escribir no se activan atajos
@@ -351,6 +352,7 @@ function loop(ts) {
     case 'menu': drawMenu(dt); break;
     case 'select': drawCards(dt); break;
     case 'stages': drawStagePrev(dt); break;
+    case 'profile': Profile.draw(dt); break;
     case 'game': if (G) gameFrame(gctx.c, dt); break;
   }
   if (App.screen !== 'game') for (const k in Pressed) delete Pressed[k];
