@@ -170,3 +170,74 @@ button{font-family:inherit;cursor:pointer;border:0;outline:0}
 #userChip .rec{color:#ddd;font-size:12px;letter-spacing:2px}
 #btnLogout{padding:4px 10px;background:var(--y);color:#000;font-size:11px;letter-spacing:2px}
 #btnLogout:hover{background:#fff27a}
+
+/* ---------- perfil de jugador ---------- */
+#uName{cursor:pointer}
+#uName:hover{text-decoration:underline}
+#prSearchBox{position:absolute;top:96px;left:50%;transform:translateX(-50%);width:520px;z-index:6;display:flex;gap:0}
+#prSearch{flex:1;height:46px;background:#000;border:3px solid #444;border-right:0;color:#fff;font:700 20px "Russo One","Arial Black",sans-serif;letter-spacing:3px;padding:0 14px;outline:none;text-transform:uppercase}
+#prSearch:focus{border-color:var(--y);box-shadow:0 0 14px rgba(255,214,10,.45)}
+#prSearch::placeholder{color:#777}
+#prSearchGo{width:130px;height:46px;background:var(--y);color:#000;font-size:18px;letter-spacing:2px;border:3px solid var(--y)}
+#prSearchGo:hover{background:#fff27a}
+#prResults{position:absolute;top:46px;left:0;right:0;background:#0e0e12;border:3px solid var(--y);max-height:230px;overflow:auto;box-shadow:8px 8px 0 #000}
+#prResults button{display:flex;justify-content:space-between;width:100%;padding:10px 16px;background:transparent;color:#fff;font-size:18px;letter-spacing:3px;border-bottom:1px solid #2a2a32;text-align:left}
+#prResults button:hover{background:var(--y);color:#000}
+#prResults button i{font-style:normal;font-size:14px;letter-spacing:2px;opacity:.8}
+#prResults .none{padding:12px 16px;color:#aaa;font-size:14px;letter-spacing:2px}
+#prBody{position:absolute;top:164px;left:50px;right:50px;display:flex;gap:26px;align-items:stretch;animation:fadeUp .5s both}
+#prBody.loading{opacity:.55}
+.prCard,.prMid,.prFavBox{background:linear-gradient(#1b1b22,#0e0e12);border:3px solid #333;box-shadow:8px 8px 0 #000;padding:20px}
+.prCard{width:350px;text-align:center;display:flex;flex-direction:column;align-items:center;height:440px}
+.prAvatar{position:relative;width:150px;height:150px;border-radius:50%;border:5px solid var(--y);background:#16161c;box-shadow:0 0 0 4px #000,0 0 26px rgba(255,214,10,.35);overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none}
+.prAvatar span{font-family:"Bungee","Impact",sans-serif;font-size:72px;color:var(--y)}
+.prAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.prAvatar.sm{width:110px;height:110px;border-width:4px}
+.prAvatar.sm span{font-size:52px}
+.prName{margin-top:14px;font-family:"Bungee","Impact","Arial Black",sans-serif;font-size:30px;color:var(--y);letter-spacing:2px;word-break:break-all;line-height:1.1;-webkit-text-stroke:5px #000;paint-order:stroke fill}
+.prSince{font-size:12px;letter-spacing:3px;color:#999;margin-top:4px}
+.prBio{margin:14px 0;flex:1;width:100%;font-size:15px;line-height:1.45;letter-spacing:1px;color:#eee;background:#000;border:2px solid #2a2a32;padding:10px 12px;overflow:auto;word-break:break-word;-webkit-user-select:text;user-select:text;text-align:left}
+.prBio.empty{color:#777}
+.prCard .btn.sm{width:100%}
+.prMid{flex:1;display:flex;flex-direction:column;height:440px}
+.prTiles{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tile{background:#000;border:3px solid #333;padding:14px 8px 10px;text-align:center;transform:skewX(-6deg)}
+.tile>*{transform:skewX(6deg)}
+.tile b{display:block;font-family:"Bungee","Impact",sans-serif;font-weight:400;font-size:64px;line-height:1;color:#fff}
+.tile span{display:block;margin-top:6px;font-size:14px;letter-spacing:4px;color:#aaa}
+.tile.w{border-color:var(--y)}.tile.w b{color:var(--y)}
+.tile.l b{color:#ff6b5a}
+.prBar{height:16px;background:#000;border:3px solid #333;margin:20px 0 6px;transform:skewX(-20deg)}
+.prBar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--y) 0 8px,transparent 8px 10px);transition:width .8s cubic-bezier(.2,1,.3,1)}
+.prMini{display:flex;gap:12px;margin-top:auto}
+.prMini div{flex:1;text-align:center;background:#000;border:2px solid #2a2a32;padding:10px 4px}
+.prMini b{display:block;font-size:30px;font-weight:400;color:var(--y)}
+.prMini span{font-size:11px;letter-spacing:3px;color:#aaa}
+.prFavBox{width:350px;text-align:center;height:440px;padding:14px 20px}
+.prFavLbl{font-size:13px;letter-spacing:4px;color:var(--y);margin-bottom:8px}
+#prFav{width:300px;height:330px;display:block;margin:0 auto;border:3px solid #000}
+.prFavName{margin-top:8px;font-family:"Bungee","Impact",sans-serif;font-size:26px;color:#fff;letter-spacing:3px}
+.prFavSub{font-size:12px;letter-spacing:3px;color:#aaa;margin-top:2px}
+#prStatus{position:absolute;left:0;right:0;bottom:92px;text-align:center;font-size:16px;letter-spacing:3px;color:var(--y);min-height:22px}
+#prStatus.bad{color:#ff6b5a}
+#prRetry{position:absolute;left:50%;bottom:116px;transform:translateX(-50%) skewX(-10deg)}
+#prRetry:hover:not(:disabled){transform:translateX(-50%) skewX(-10deg) translate(6px,-3px) scale(1.04)}
+#profile .foot2{justify-content:flex-start;padding-left:50px}
+#editModal .panel{width:600px;min-width:0;padding:22px 34px;text-align:left}
+#editModal .panel h3{text-align:center;font-size:38px;margin-bottom:12px}
+.edRow{display:flex;gap:22px;align-items:center;margin-bottom:14px}
+.edPick{flex:1}
+.edPick .btn{width:100%;height:50px;font-size:20px;margin:0 0 8px}
+.edPick small{display:block;font-size:11px;letter-spacing:2px;color:#999;line-height:1.5}
+#editModal label{display:block;font-size:13px;letter-spacing:3px;color:#bbb;margin-bottom:12px}
+#editModal label em{font-style:normal;color:#777;letter-spacing:2px}
+#editModal label span{float:right;color:#999}
+#editModal label span.full{color:var(--y)}
+#editModal input,#editModal textarea{display:block;width:100%;margin-top:5px;background:#000;border:3px solid #444;color:#fff;font:700 18px "Russo One","Arial Black",sans-serif;letter-spacing:2px;padding:9px 12px;outline:none;-webkit-user-select:text;user-select:text}
+#editModal textarea{resize:none;height:92px;line-height:1.35}
+#editModal input:disabled{color:#777;background:#111;border-color:#2a2a32;cursor:not-allowed}
+#editModal textarea:focus{border-color:var(--y);box-shadow:0 0 14px rgba(255,214,10,.45)}
+.edBtns{display:flex;gap:16px;margin-top:6px}
+#editModal .edBtns .btn{width:50%;margin:0}
+#profile [hidden],#editModal [hidden]{display:none !important}
+.prBio{min-height:96px}
