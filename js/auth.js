@@ -287,10 +287,49 @@ const Auth = (() => {
     } catch (e) { /* ignorar */ }
   }
 
+  /* ---------- multijugador · invitaciones (Etapa 3) ----------
+     Solo llama a las funciones online_* de Supabase. Los límites y las reglas se aplican en el servidor. */
+  const OL_ERR = /(ONLINE_DISABLED|DAILY_LIMIT|PLAYER_LIMIT|TARGET_LIMIT|PAIR_LIMIT|DUPLICATE_INVITE|TOO_MANY_PENDING|TOO_FAST|SELF_INVITE|USER_NOT_FOUND|BAD_USERNAME|BAD_STAGE|NOT_FOUND|NOT_PENDING|BAD_PARAM|NOT_AUTHENTICATED)/;
+  async function olCall(name, args) {
+    if (!me) return { ok: false, error: 'NOT_AUTHENTICATED' };
+    try {
+      const { data, error } = args ? await client().rpc(name, args) : await client().rpc(name);
+      if (error) {
+        const m = OL_ERR.exec(error.message || '');
+        return { ok: false, error: m ? m[1] : (isNet(error) || error.status >= 500 ? 'NETWORK' : 'FAILED') };
+      }
+      return { ok: true, data };
+    } catch (e) { return { ok: false, error: 'NETWORK' }; }
+  }
+  const firstRow = d => Array.isArray(d) ? d[0] : d;
+  async function onlineStatus() {
+    const r = await olCall('online_status'); if (!r.ok) return r;
+    const row = firstRow(r.data); if (!row) return { ok: false, error: 'FAILED' };
+    return { ok: true, available: !!row.available, reason: row.reason || null };
+  }
+  async function onlineInvites() {
+    const r = await olCall('online_my_invites'); if (!r.ok) return r;
+    return { ok: true, list: Array.isArray(r.data) ? r.data : [] };
+  }
+  async function onlineSend(name, stage) {
+    if (!validName(name)) return { ok: false, error: 'BAD_USERNAME' };
+    if (!STAGES_OK.includes(stage)) return { ok: false, error: 'BAD_STAGE' };
+    const r = await olCall('online_send_invite', { p_username: name, p_stage: stage });
+    return r.ok ? { ok: true, id: r.data } : r;
+  }
+  async function onlineRespond(id, accept) {
+    const r = await olCall('online_respond_invite', { p_invite_id: id, p_accept: !!accept });
+    if (!r.ok) return r;
+    const row = firstRow(r.data); if (!row) return { ok: false, error: 'FAILED' };
+    return { ok: true, result: row.result, matchId: row.match_id || null };
+  }
+  const onlineCancel = id => olCall('online_cancel_invite', { p_invite_id: id });
+
   return {
     CFG, MSG, validName, validPin, emailFor, lockLeft,
     restore, signUp, signIn, signOut, refreshStats, recordMatch, trainingStart, trainingResume, trainingEnd,
     getProfile, loadMine, searchProfiles, saveProfile, avatarUrl, mine: () => mine,
+    onlineStatus, onlineInvites, onlineSend, onlineRespond, onlineCancel,
     user: () => me, stats: () => stats, onStats: fn => { onStats = fn; }
   };
 })();

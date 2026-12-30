@@ -241,3 +241,41 @@ button{font-family:inherit;cursor:pointer;border:0;outline:0}
 #editModal .edBtns .btn{width:50%;margin:0}
 #profile [hidden],#editModal [hidden]{display:none !important}
 .prBio{min-height:96px}
+
+/* ---------- multijugador · invitaciones ---------- */
+.menuBtns.five{top:268px}
+.menuBtns.five .btn{height:58px;font-size:25px;margin-bottom:12px}
+.menuBtns.five .btn.big{height:84px;font-size:48px}
+#online [hidden]{display:none !important}
+#olSend{position:absolute;left:150px;right:150px;top:96px}
+.olLbl{font-size:13px;letter-spacing:4px;color:var(--y);margin:0 0 8px}
+.olRow{display:flex;gap:18px;align-items:center;margin-bottom:16px}
+#olName{flex:1;background:#000;border:3px solid #444;color:#fff;font:700 22px "Russo One","Arial Black",sans-serif;letter-spacing:3px;padding:10px 14px;outline:none;-webkit-user-select:text;user-select:text}
+#olName:focus{border-color:var(--y);box-shadow:0 0 14px rgba(255,214,10,.45)}
+#olStages{display:flex;gap:10px;flex-wrap:wrap}
+#olStages button,#olChars button{background:#000;border:3px solid #444;color:#ddd;font:700 15px "Russo One","Arial Black",sans-serif;letter-spacing:2px;padding:10px 14px;cursor:pointer;transform:skewX(-8deg)}
+#olStages button:hover,#olChars button:hover{border-color:#aaa;color:#fff}
+#olStages button.on,#olChars button.on{background:var(--y);border-color:var(--y);color:#000}
+#olListBox{position:absolute;left:150px;right:150px;top:292px;bottom:130px}
+#olList{max-height:100%;overflow:auto}
+.olItem{display:flex;align-items:center;gap:16px;background:#000;border:3px solid #2a2a32;border-left:8px solid var(--y);padding:10px 14px;margin-bottom:10px}
+.olItem.out{border-left-color:#777}
+.olInfo{flex:1;min-width:0}
+.olInfo b{display:block;font-size:20px;letter-spacing:2px;color:#fff;word-break:break-all}
+.olInfo span{display:block;margin-top:3px;font-size:12px;letter-spacing:3px;color:#aaa}
+.olInfo i{font-style:normal;color:var(--y)}
+.olActs{display:flex;gap:12px}
+.olActs .btn.sm{width:150px;height:44px;font-size:16px}
+.olEmpty{padding:22px;text-align:center;font-size:14px;letter-spacing:4px;color:#777;border:2px dashed #2a2a32}
+#olStatus{position:absolute;left:60px;right:60px;bottom:92px;text-align:center;font-size:16px;letter-spacing:3px;color:var(--y);min-height:22px}
+#olStatus.bad{color:#ff6b5a}
+#online .foot2{justify-content:flex-start;padding-left:50px}
+#olCharPanel{width:640px;min-width:0;padding:22px 34px}
+#olCharPanel h3{font-size:38px;margin-bottom:6px}
+#olCharSub{font-size:13px;letter-spacing:3px;color:#bbb;margin-bottom:14px}
+#olChars{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+#olChars button{padding:14px 8px}
+#olChars button b{display:block;font-size:21px;font-weight:400;letter-spacing:2px}
+#olChars button span{display:block;font-size:11px;letter-spacing:3px;margin-top:3px;opacity:.75}
+#olCharPanel .edBtns{display:flex;gap:14px}
+#olCharPanel .edBtns .btn{width:50%;margin:0;height:50px;font-size:20px}

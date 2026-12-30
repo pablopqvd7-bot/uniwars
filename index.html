@@ -43,6 +43,7 @@
     <div class="menuBtns">
       <button class="btn big" id="btnPlay"><span>JUGAR</span></button>
       <button class="btn dark" id="btnTrain"><span>MODO ENTRENAMIENTO</span></button>
+      <button class="btn dark" id="btnOnline" hidden><span>MULTIJUGADOR</span></button>
       <button class="btn dark" id="btnProfile"><span>MI PERFIL</span></button>
       <button class="btn dark" id="btnCtrl"><span>CONTROLES</span></button>
     </div>
@@ -87,6 +88,27 @@
     <div id="prStatus"></div>
     <button id="prRetry" class="btn dark sm" type="button" hidden><span>REINTENTAR</span></button>
     <div class="foot2"><button class="btn dark sm" id="prBack" type="button"><span>◄ MENÚ</span></button></div>
+  </section>
+
+  <!-- MULTIJUGADOR · INVITACIONES -->
+  <section id="online" class="screen">
+    <div class="bgGrid"></div>
+    <div class="head"><h2>MULTIJUGADOR</h2></div>
+    <div id="olSend">
+      <div class="olLbl">RETA A UN JUGADOR POR SU NOMBRE</div>
+      <div class="olRow">
+        <input id="olName" type="text" maxlength="16" placeholder="NOMBRE DE USUARIO" autocomplete="off" spellcheck="false" aria-label="Nombre del jugador a retar">
+        <button class="btn sm" id="olGo" type="button"><span>ENVIAR RETO</span></button>
+      </div>
+      <div class="olLbl">ELIGE LA ARENA</div>
+      <div id="olStages"></div>
+    </div>
+    <div id="olListBox">
+      <div class="olLbl">RETOS</div>
+      <div id="olList"></div>
+    </div>
+    <div id="olStatus"></div>
+    <div class="foot2"><button class="btn dark sm" id="olBack" type="button"><span>◄ MENÚ</span></button></div>
   </section>
 
   <!-- SELECCIÓN DE PERSONAJES -->
@@ -145,6 +167,13 @@
     <div class="edBtns"><button class="btn" id="edSave" type="button"><span>GUARDAR</span></button><button class="btn dark" id="edCancel" type="button"><span>CANCELAR</span></button></div>
   </div></div>
 
+  <div class="ov" id="olCharModal"><div class="panel" id="olCharPanel"><h3>ELIGE TU PERSONAJE</h3>
+    <p id="olCharSub"></p>
+    <div id="olChars"></div>
+    <div class="auErr" id="olCharErr"></div>
+    <div class="edBtns"><button class="btn" id="olCharOk" type="button" disabled><span>ACEPTAR RETO</span></button><button class="btn dark" id="olCharNo" type="button"><span>CANCELAR</span></button></div>
+  </div></div>
+
   <div class="ov" id="ctrlModal"><div class="panel"><h3>CONTROLES</h3>
     <div class="ctl">
       <b><span class="kbd">A</span><span class="kbd">D</span> / <span class="kbd">←</span><span class="kbd">→</span></b><span>Mover</span>
@@ -171,6 +200,7 @@
 <script src="js/game.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/online.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
