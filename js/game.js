@@ -1,249 +1,40 @@
 'use strict';
-/* UNIWARS · lógica de combate, IA, modo entrenamiento, efectos y HUD */
-const DIFFS = {
-  facil: { name: 'FÁCIL', think: .5, block: .12, aggr: .55, dmg: .8 },
-  normal: { name: 'NORMAL', think: .28, block: .35, aggr: .8, dmg: 1 },
-  dificil: { name: 'DIFÍCIL', think: .14, block: .6, aggr: 1, dmg: 1.12 }
-};
-const GRAV = 2200, ARENA_L = 60, ARENA_R = W - 60;
+/* UNIWARS · controlador del combate, efectos visuales, HUD y dibujo.
+   La LÓGICA del combate vive en sim.js (núcleo puro) y la IA en ai.js (proveedor de entradas).
+   Aquí solo se conectan: teclado/IA -> simulación -> eventos -> sonido, partículas y poses. */
+const DIFFS = Sim.DIFFS;
+const hitbox = Sim.hitbox;
 const FONT = '"Bungee","Impact","Arial Black",sans-serif';
-let G = null;
+let G = null;      // estado de la partida = estado del núcleo (Sim) + campos solo visuales
 const Off = document.createElement('canvas'), OffC = Off.getContext('2d');
 let offQ = 0;
 function ensureOff() { if (offQ !== View.q) { offQ = View.q; Off.width = 620 * offQ; Off.height = 440 * offQ; } }
 
-function makeFighter(id, x, dir, isP1, alt) {
-  const ch = CHARS[id], d = derive(ch);
-  return Object.assign({
-    id, ch, pal: alt ? Object.assign({}, ch.pal, ch.palAlt) : ch.pal, x, y: 0, vx: 0, vy: 0, dir, hp: 100, hpShow: 100,
-    state: 'idle', st: 0, atk: null, stun: 0, walkPh: 0, spCd: 0, flash: 0, pose: null, isP1,
-    seed: Math.random() * 6, combo: 0, comboT: 0, inp: {}, buf: { punch: 0, kick: 0, special: 0, jump: 0 }, heavy: false, fight: false,
-    ai: isP1 ? null : { t: .4, mode: 'hold', kind: 'punch', blk: 0, retreat: 0, reacted: false, jumped: false }
-  }, d);
-}
-
 function startGame(cfg) {
-  if (cfg.mode !== 'training' && cfg.p2 === cfg.p1) { cfg = Object.assign({}, cfg, { p2: CHAR_ORDER.find(i => i !== cfg.p1) }); }
-  const training = cfg.mode === 'training';
-  const f1 = makeFighter(cfg.p1, training ? 380 : 400, 1, true, false);
-  const f2 = training ? null : makeFighter(cfg.p2, 880, -1, false, cfg.p2 === cfg.p1);
-  G = {
-    cfg, mode: cfg.mode, stage: cfg.stage, dif: DIFFS[cfg.diff] || DIFFS.normal, t: 0, state: 'intro', stT: 0, timer: 90,
-    f1, f2, parts: [], pops: [], shake: 0, hitstop: 0, slow: 1, koT: 0, winner: null, loser: null, draw: false, paused: false, resultShown: false, zoom: 1,
-    bag: training ? newBag() : null, hint: 7
-  };
-  if (training) { G.state = 'intro'; }
+  const seed = (Math.random() * 4294967296) >>> 0;          // semilla de esta partida (la IA y el desempate la usan)
+  G = Sim.create(Object.assign({}, cfg, { seed }));
+  const training = G.mode === 'training';
+  for (const f of [G.f1, G.f2]) {
+    if (!f) continue;
+    f.pal = !f.isP1 && G.cfg.p2 === G.cfg.p1 ? Object.assign({}, f.ch.pal, f.ch.palAlt) : f.ch.pal;
+    f.seed = Math.random() * 6; f.hpShow = 100; f.pose = null;
+  }
+  G.parts = []; G.pops = []; G.shake = 0; G.zoom = 1; G.paused = false; G.hint = 7;
+  G.ai = training ? null : AI.create({ seed });
   gameActive = true;
   SFX.play('bell');
 }
-function newBag() { return { x: 860, hits: 0, total: 0, last: 0, combo: 0, comboT: 0, maxCombo: 0, d: { t: 9, amp: 0, y: 0, side: 1 }, flash: 0, dps: [] }; }
 function stopGame() { gameActive = false; G = null; }
 
-/* ---------- Entrada ---------- */
-function readPlayerInput(f) {
-  f.inp = { left: keyDown('left'), right: keyDown('right'), block: keyDown('block') };
-  if (keyHit('jump')) f.buf.jump = .15;
-  if (keyHit('punch')) f.buf.punch = .18;
-  if (keyHit('kick')) f.buf.kick = .18;
-  if (keyHit('special')) f.buf.special = .22;
+/* ---------- Entrada del jugador (teclado) ---------- */
+function keyboardInput() {
+  return {
+    left: keyDown('left'), right: keyDown('right'), block: keyDown('block'),
+    jump: keyHit('jump') ? .15 : 0, punch: keyHit('punch') ? .18 : 0, kick: keyHit('kick') ? .18 : 0, special: keyHit('special') ? .22 : 0
+  };
 }
 
-/* ---------- IA ---------- */
-function aiUpdate(f, o, dt) {
-  const A = f.ai, D = G.dif, ai = f.ch.ai, aggr = ai.aggr * D.aggr;
-  A.t -= dt; A.blk -= dt; A.retreat -= dt;
-  f.inp = { left: false, right: false, block: false };
-  if (G.state !== 'fight' || f.stun > 0 || f.state === 'atk' || f.state === 'ko' || f.state === 'hit' || o.state === 'ko') return;
-  const dx = o.x - f.x, dist = Math.abs(dx), tw = Math.sign(dx) || 1;
-  const go = d => { if (d > 0) f.inp.right = true; else f.inp.left = true; };
-  if (o.state === 'atk' && o.atk.t < o.atk.su + o.atk.ac && dist < o.ch.atk[o.atk.kind].reach + 70) {
-    if (!A.reacted) {
-      A.reacted = true;
-      if (Math.random() < D.block) A.blk = .35 + rnd(.2);
-      else if (Math.random() < .3) A.retreat = .3;
-    }
-  } else if (o.state !== 'atk') A.reacted = false;
-  if (A.blk > 0 && f.y >= 0) { f.inp.block = true; return; }
-  if (A.retreat > 0) { go(-tw); return; }
-  if (A.t <= 0) {
-    A.t = D.think * rnd(.7, 1.4);
-    const r = Math.random(), canSp = f.spCd <= 0, pref = ai.range;
-    A.jumped = false;
-    if (dist > pref + 45) {
-      if (canSp && dist >= ai.spMin && dist <= ai.spMax && r < .5 * aggr + .1) { A.mode = 'attack'; A.kind = 'special'; }
-      else if (r < .14 * aggr && dist > 190) A.mode = 'jumpin';
-      else A.mode = 'approach';
-    } else {
-      if (r < aggr) { A.mode = 'attack'; A.kind = canSp && Math.random() < .28 ? 'special' : (Math.random() < .55 ? 'punch' : 'kick'); }
-      else if (r < aggr + .18) { A.mode = 'retreat'; A.t = rnd(.25, .5); }
-      else A.mode = 'hold';
-    }
-    if (f.hp < 30 && Math.random() < .3) { A.mode = 'retreat'; A.t = rnd(.3, .6); }
-  }
-  switch (A.mode) {
-    case 'approach': if (dist > 40) go(tw); break;
-    case 'retreat': go(-tw); break;
-    case 'jumpin':
-      if (!A.jumped && f.y >= 0) { f.buf.jump = .1; A.jumped = true; }
-      go(tw);
-      if (f.y < -30 && dist < 150) { f.buf.kick = .1; A.mode = 'hold'; A.t = .4; }
-      break;
-    case 'attack': {
-      const d = f.ch.atk[A.kind], need = d.reach + 12 + (d.lunge ? d.lunge / 6 : 0);
-      if (dist <= need) { f.buf[A.kind] = .15; A.mode = 'hold'; A.t = rnd(.15, .45) / Math.max(.5, aggr); }
-      else go(tw);
-      break;
-    }
-  }
-}
-
-/* ---------- Ataques ---------- */
-function startAtk(f, kind) {
-  const d = f.ch.atk[kind], sp = f.aspd;
-  f.atk = { kind, t: 0, su: d.su / sp, ac: d.ac / sp, rc: d.rc / sp, hit: false, idx: 0, lunged: false };
-  if (kind === 'special' && !(G.mode === 'training')) f.spCd = d.cd;
-  f.state = 'atk'; f.st = 0; f.buf[kind] = 0;
-  if (f.y >= 0 && kind !== 'special') f.vx *= .3;
-}
-function hitbox(f) {
-  const d = f.ch.atk[f.atk.kind];
-  const x0 = f.x + f.dir * 8, x1 = f.x + f.dir * (8 + d.reach);
-  return { x: Math.min(x0, x1), w: Math.abs(x1 - x0), y: GROUND + f.y + d.y - d.h / 2, h: d.h };
-}
-const hurtbox = f => ({ x: f.x - 26, w: 52, y: GROUND + f.y - 168, h: 168 });
-const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-
-function updateAttack(f, dt) {
-  const a = f.atk, d = f.ch.atk[a.kind];
-  a.t += dt;
-  if (!a.lunged && a.t >= a.su) {
-    a.lunged = true; SFX.play('swing');
-    if (d.lunge) f.vx = f.dir * d.lunge;
-    if (d.type === 'roar') G.shake = Math.max(G.shake, 7);
-    if (d.lift) { f.vy = d.lift; if (f.y >= 0) f.y = -.01; }
-  }
-  if (f.y >= 0) f.vx *= Math.exp(-dt * (d.lunge ? 5 : 12));
-  if (d.hits === 2 && a.idx === 0 && a.t >= a.su + a.ac * .5) { a.idx = 1; a.hit = false; }
-  if (a.t >= a.su + a.ac + a.rc) { f.atk = null; f.state = f.y < 0 ? 'jump' : 'idle'; f.st = 0; }
-}
-function attackActive(f) { const a = f.atk; return a && a.t >= a.su && a.t < a.su + a.ac && !a.hit; }
-
-function resolveHits(att, def) {
-  if (!attackActive(att)) return;
-  const d = att.ch.atk[att.atk.kind], hb = hitbox(att);
-  if (def === 'bag') {
-    const B = G.bag, hurt = { x: B.x - 46, w: 92, y: GROUND - 205, h: 185 };
-    if (!overlap(hb, hurt)) return;
-    att.atk.hit = true;
-    const dmg = d.dmg * att.atkMult;
-    B.hits++; B.total += dmg; B.last = dmg; B.combo++; B.comboT = 1.6; B.maxCombo = Math.max(B.maxCombo, B.combo); B.flash = .15;
-    const hy = clamp(hb.y + hb.h / 2, GROUND - 190, GROUND - 40);
-    B.d = { t: 0, amp: 1 + (d.dmg / 15) * .8, y: hy, side: sgn(B.x - att.x) };
-    const px = B.x - B.d.side * 40;
-    spark(px, hy, att.atk.kind === 'special', false); pop(px, hy - 26, '-' + Math.round(dmg), '#ffd60a', 30);
-    G.hitstop = att.atk.kind === 'special' ? .06 : .035; G.shake = Math.max(G.shake, att.atk.kind === 'special' ? 7 : 3);
-    SFX.play('bag'); return;
-  }
-  if (def.state === 'ko' || G.state !== 'fight') return;
-  if (!overlap(hb, hurtbox(def))) return;
-  att.atk.hit = true;
-  const heavy = att.atk.kind === 'special', facing = Math.sign(att.x - def.x) === def.dir;
-  const blocked = def.state === 'block' && def.y >= 0 && facing;
-  if (def.stun > 0) att.combo++; else att.combo = 1;
-  att.comboT = 1.2;
-  att.maxCombo = Math.max(att.maxCombo || 0, att.combo);
-  const scale = Math.max(.5, 1 - .1 * (att.combo - 1));
-  let dmg = d.dmg * att.atkMult * def.defMult * scale * (att.isP1 ? 1 : G.dif.dmg);
-  const px = def.x - att.dir * 12, py = clamp(hb.y + hb.h / 2, GROUND + def.y - 150, GROUND + def.y - 30);
-  if (blocked) {
-    dmg *= .15; def.hp -= dmg; def.vx = att.dir * d.kb * .35; att.vx = -att.dir * 90; def.flash = .05; def.stun = 0;
-    spark(px, py, false, true); pop(px, py - 24, 'BLOQUEO', '#7fdcff', 20); SFX.play('block'); G.hitstop = .03;
-  } else {
-    def.hp -= dmg; def.flash = .12; def.stun = d.stun; def.heavy = heavy; def.state = 'hit'; def.st = 0; def.atk = null;
-    def.vx = att.dir * d.kb * (def.y < 0 ? .7 : 1);
-    if (d.pop || (heavy && def.y >= 0)) { def.vy = d.pop || -220; def.y = -.01; }
-    if (att.atk.kind !== 'special') att.vx *= .3;
-    spark(px, py, heavy, false); pop(px, py - 26, '-' + Math.round(dmg), heavy ? '#ff8a1f' : '#ffd60a', heavy ? 38 : 30);
-    SFX.play(heavy ? 'heavy' : 'hit');
-    G.hitstop = heavy ? .09 : .05; G.shake = Math.max(G.shake, heavy ? 12 : 5);
-  }
-  if (def.hp <= 0) { def.hp = 0; startKO(def, att); }
-}
-
-function startKO(def, att) {
-  def.state = 'ko'; def.st = 0; def.atk = null; def.stun = 0; def.vx = att ? att.dir * 230 : -def.dir * 200; def.vy = -160; def.y = Math.min(def.y, -.01);
-  G.state = 'ko'; G.koT = 0; G.slow = .35; G.winner = att || G.f1; G.loser = def; G.hitstop = Math.max(G.hitstop, .14); G.shake = 16;
-  SFX.play('ko');
-}
-function endByTime() {
-  const a = G.f1, b = G.f2;
-  if (Math.abs(a.hp - b.hp) < .5) { G.state = 'ko'; G.koT = 0; G.draw = true; G.winner = null; return; }
-  const w = a.hp > b.hp ? a : b, l = w === a ? b : a;
-  startKO(l, w); l.hp = Math.max(1, l.hp); G.timeout = true;
-}
-
-/* ---------- Actualización de luchadores ---------- */
-function updateFighter(f, o, dt, canAct) {
-  f.st += dt; f.flash = Math.max(0, f.flash - dt); f.spCd = Math.max(0, f.spCd - dt);
-  for (const k in f.buf) f.buf[k] = Math.max(0, f.buf[k] - dt);
-  if (f.comboT > 0) { f.comboT -= dt; if (f.comboT <= 0) f.combo = 0; }
-  const grounded = f.y >= 0;
-  if (f.state === 'ko') {
-    f.vx *= Math.exp(-dt * 3.2);
-    const minX = 250, maxX = W - 250; if (f.st > .5) f.x += (clamp(f.x, minX, maxX) - f.x) * Math.min(1, dt * 4);
-  } else if (f.state === 'hit') {
-    f.stun -= dt; f.vx *= Math.exp(-dt * 7);
-    if (f.stun <= 0) { f.state = f.y < 0 ? 'jump' : 'idle'; f.st = 0; f.heavy = false; }
-  } else if (f.state === 'atk') {
-    updateAttack(f, dt);
-  } else if (f.state === 'win') {
-    f.vx *= Math.exp(-dt * 8);
-  } else if (canAct) {
-    if (f.ai) aiUpdate(f, o, dt); else readPlayerInput(f);
-    const I = f.inp;
-    if (I.block && grounded) { f.state = 'block'; f.vx *= Math.exp(-dt * 14); }
-    else {
-      const mv = (I.right ? 1 : 0) - (I.left ? 1 : 0);
-      if (grounded) {
-        if (mv) { f.vx = lerp(f.vx, mv * f.spd, 1 - Math.exp(-dt * 16)); f.state = 'walk'; f.walkPh += dt * f.ch.walk.rate * (mv * f.dir > 0 ? 1 : -1) * (f.spd / 230); }
-        else { f.vx *= Math.exp(-dt * 14); f.state = 'idle'; }
-      } else { f.vx = lerp(f.vx, mv * f.spd * .9, 1 - Math.exp(-dt * 3)); f.state = 'jump'; }
-    }
-    if (grounded && f.buf.jump > 0 && !I.block) { f.vy = -f.jv; f.y = -.01; f.buf.jump = 0; f.state = 'jump'; SFX.play('jump'); dust(f.x, GROUND, 5); }
-    if (f.buf.special > 0 && (f.spCd <= 0 || G.mode === 'training')) startAtk(f, 'special');
-    else if (f.buf.kick > 0) startAtk(f, 'kick');
-    else if (f.buf.punch > 0) startAtk(f, 'punch');
-    if (f.state !== 'atk' && o) { const dx = o.x - f.x; if (Math.abs(dx) > 8) f.dir = dx > 0 ? 1 : -1; }
-  } else {
-    f.vx *= Math.exp(-dt * 10);
-    if (f.state !== 'jump') f.state = 'idle';
-    if (o && f.state !== 'win') { const dx = o.x - f.x; if (Math.abs(dx) > 8) f.dir = dx > 0 ? 1 : -1; }
-  }
-  /* física */
-  f.x += f.vx * dt;
-  if (f.y < 0 || f.vy < 0) {
-    f.vy += GRAV * dt; f.y += f.vy * dt;
-    if (f.y >= 0) { if (f.vy > 300) { SFX.play('land'); dust(f.x, GROUND, 6); } f.y = 0; f.vy = 0; if (f.state === 'jump') { f.state = 'idle'; f.st = 0; } }
-  }
-  f.x = clamp(f.x, ARENA_L, ARENA_R);
-  f.fight = G.state === 'fight' || G.state === 'intro';
-  /* pose suave */
-  const target = poseFor(f, G.t);
-  let rate = 22;
-  if (f.state === 'atk') rate = 70; else if (f.state === 'hit') rate = 55; else if (f.state === 'ko') rate = 30;
-  const k = 1 - Math.exp(-dt * rate);
-  f.pose = smoothPose(f.pose, target, k);
-  for (const key of ['rot', 'pivot', 'dx', 'dy', 'grounded', 'eye', 'fx', 'claws', 'ear', 'sash']) f.pose[key] = target[key];
-  if (f.hp !== f.hpShow && f.hpShow > f.hp) f.hpShow = Math.max(f.hp, f.hpShow - dt * 38);
-}
-
-function separate(a, b) {
-  if (!a || !b || a.state === 'ko' || b.state === 'ko') return;
-  const dx = b.x - a.x;
-  if (Math.abs(dx) < 46 && a.y > -90 && b.y > -90) { const p = (46 - Math.abs(dx)) / 2, s = dx === 0 ? 1 : Math.sign(dx); a.x -= s * p; b.x += s * p; a.x = clamp(a.x, ARENA_L, ARENA_R); b.x = clamp(b.x, ARENA_L, ARENA_R); }
-}
-
-/* ---------- Efectos ---------- */
+/* ---------- Efectos visuales (no afectan al resultado) ---------- */
 function spark(x, y, heavy, blocked) {
   const col = blocked ? '#9fe6ff' : heavy ? '#ff9a2a' : '#ffe14a', n = heavy ? 14 : blocked ? 6 : 9;
   G.parts.push({ type: 'ring', x, y, r: 6, max: heavy ? 70 : 44, life: .28, t: 0, col });
@@ -259,54 +50,45 @@ function updateFx(dt) {
   G.pops = G.pops.filter(p => p.t < p.life);
   G.shake = Math.max(0, G.shake - dt * 40);
 }
+/* eventos de la simulación -> sonido, partículas, textos y temblor */
+function handleEvents(evs) {
+  for (const e of evs) {
+    if (e.sfx) SFX.play(e.sfx);
+    if (e.shake) G.shake = Math.max(G.shake, e.shake);
+    switch (e.type) {
+      case 'hit': spark(e.x, e.y, e.heavy, false); pop(e.x, e.y - 26, '-' + Math.round(e.dmg), e.heavy ? '#ff8a1f' : '#ffd60a', e.heavy ? 38 : 30); break;
+      case 'block': spark(e.x, e.y, false, true); pop(e.x, e.y - 24, 'BLOQUEO', '#7fdcff', 20); break;
+      case 'bagHit': spark(e.x, e.y, e.special, false); pop(e.x, e.y - 26, '-' + Math.round(e.dmg), '#ffd60a', 30); break;
+      case 'jump': dust(e.x, GROUND, 5); break;
+      case 'land': dust(e.x, GROUND, 6); break;
+      case 'result': uiShowResult(G); break;
+    }
+  }
+}
+/* pose suave y barra de vida animada (solo dibujo) */
+function visualStep(f, dt) {
+  const target = poseFor(f, G.t);
+  let rate = 22;
+  if (f.state === 'atk') rate = 70; else if (f.state === 'hit') rate = 55; else if (f.state === 'ko') rate = 30;
+  const k = 1 - Math.exp(-dt * rate);
+  f.pose = smoothPose(f.pose, target, k);
+  for (const key of ['rot', 'pivot', 'dx', 'dy', 'grounded', 'eye', 'fx', 'claws', 'ear', 'sash']) f.pose[key] = target[key];
+  if (f.hp !== f.hpShow && f.hpShow > f.hp) f.hpShow = Math.max(f.hp, f.hpShow - dt * 38);
+}
 
-/* ---------- Bucle de actualización ---------- */
+/* ---------- Bucle de actualización (modo local: tiempo real, como siempre) ---------- */
 function updateGame(dt) {
   if (!G) return;
   if (Pressed.Escape || Pressed.KeyP) { if (G.state !== 'result') uiPause(!G.paused); }
   if (Pressed.KeyM) uiToggleMute();
   if (G.paused) return;
-  G.t += dt;
-  if (Pressed.KeyR && G.mode === 'training') { G.bag = newBag(); G.f1.x = 380; G.f1.vx = 0; }
-  if (G.hitstop > 0) { G.hitstop -= dt; updateFx(dt * .2); return; }
-  const real = dt;
-  dt *= G.slow;
-  const training = G.mode === 'training', f1 = G.f1, f2 = G.f2;
-  G.stT += real;
-  if (G.state === 'intro') {
-    const len = training ? .9 : 2.7;
-    if (!G.fightSfx && G.stT > len - .8 && !training) { G.fightSfx = true; SFX.play('fight'); }
-    if (G.stT >= len) { G.state = 'fight'; G.stT = 0; }
-  }
-  const canAct = G.state === 'fight';
-  if (G.state === 'fight' && !training) {
-    G.timer -= dt; if (G.timer <= 0) { G.timer = 0; endByTime(); }
-  }
-  updateFighter(f1, training ? { x: G.bag.x } : f2, dt, canAct);
-  if (f2) updateFighter(f2, f1, dt, canAct);
-  if (training) {
-    const B = G.bag, dx = f1.x - B.x;
-    if (Math.abs(dx) < 52 && f1.y > -150) { f1.x = B.x + sgn(dx) * 52; f1.x = clamp(f1.x, ARENA_L, ARENA_R); }
-    B.d.t += dt; B.flash = Math.max(0, B.flash - dt);
-    if (B.comboT > 0) { B.comboT -= dt; if (B.comboT <= 0) B.combo = 0; }
-    if (G.state === 'fight') resolveHits(f1, 'bag');
-  } else {
-    separate(f1, f2);
-    if (G.state === 'fight') {
-      /* el que golpea primero en el mismo cuadro tiene prioridad aleatoria para evitar sesgos */
-      if (Math.random() < .5) { resolveHits(f1, f2); resolveHits(f2, f1); } else { resolveHits(f2, f1); resolveHits(f1, f2); }
-    }
-  }
-  /* KO / resultado */
-  if (G.state === 'ko') {
-    G.koT += real;
-    if (G.koT > 1.2 && G.slow < 1) G.slow = Math.min(1, G.slow + real * 1.2);
-    G.zoom = lerp(G.zoom, 1.07, Math.min(1, real * 2));
-    if (G.winner && G.koT > 1.4 && G.winner.state !== 'win') { G.winner.atk = null; G.winner.state = 'win'; G.winner.st = 0; SFX.play('win'); }
-    if (G.koT > 3.6 && !G.resultShown) { G.resultShown = true; G.state = 'result'; uiShowResult(G); }
-  }
-  updateFx(dt);
-  if (G.mode === 'training' || G.state !== 'result') { /* nada */ }
+  if (Pressed.KeyR && G.mode === 'training') Sim.resetBag(G);
+  const info = Sim.step(G, keyboardInput, G.ai ? G.ai.provider : null, dt);
+  handleEvents(G.events);
+  if (info.frozen) { updateFx(info.fdt); return; }
+  visualStep(G.f1, info.fdt); if (G.f2) visualStep(G.f2, info.fdt);
+  if (info.ko) G.zoom = lerp(G.zoom, 1.07, Math.min(1, info.real * 2));
+  updateFx(info.fdt);
 }
 
 /* ---------- Dibujo ---------- */
